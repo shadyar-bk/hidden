@@ -1,0 +1,21 @@
+name: shots
+on: { push: { branches: ["tmp/airdrop-shots"] } }
+permissions: { contents: read }
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          sw_vers; ls -d /Applications/Xcode_*
+          newest=$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+\.[0-9]+\.app$' | sort -V | tail -1)
+          sudo xcode-select -s "$newest/Contents/Developer"
+          sed -i '' 's/var live = SettingsContext.live$/var live = SettingsContext.live; live.osMajorVersion = 27/' hidden/Features/Settings/SettingsSnapshot.swift
+          xcodebuild build -quiet -project "Hidden Bar.xcodeproj" -scheme "Hidden Bar" -configuration Debug-Direct -derivedDataPath dd CODE_SIGNING_ALLOWED=NO
+          app=$(find dd/Build/Products/Debug-Direct -maxdepth 1 -name '*.app' | head -1)
+          bin=$(find "$app/Contents/MacOS" -type f -perm +111 ! -name '*.dylib' | head -1)
+          for l in en de; do perl -e 'alarm 120; exec @ARGV' "$bin" -settingsSnapshotDir "$PWD/out/$l" -showBarDuringAirDrop YES -AppleLanguages "($l)" || true; done
+          find out -name '*advanced*'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: shots, path: "out/*/*advanced*" }
